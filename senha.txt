@@ -1,0 +1,11 @@
+Administrador (Conferência):
+
+Usuário: admin
+
+Senha: guarulhos2025
+
+Visualização (Consulta):
+
+Usuário: visitante
+
+Senha: guarulhos123

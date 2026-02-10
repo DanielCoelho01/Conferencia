@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Painel de Gestão - Guarulhos</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { --primary: #2c3e50; --secondary: #3498db; --success: #27ae60; --danger: #e74c3c; --bg: #f4f7f6; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; padding: 20px; }
+        
+        /* Estilo da Tela de Login */
+        #loginScreen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--primary); display: flex; align-items: center; justify-content: center; z-index: 9999;
+        }
+        .login-box { background: white; padding: 40px; border-radius: 15px; text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.2); width: 300px; }
+        .login-box input { display: block; width: 100%; margin: 10px 0; padding: 12px; border: 1px solid #ddd; border-radius: 5px; box-sizing: border-box; }
+        .login-box button { width: 100%; padding: 12px; background: var(--secondary); color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+
+        /* Esconder conteúdo antes do login */
+        #mainContent { display: none; }
+
+        .container { max-width: 1200px; margin: auto; }
+        .header { display: flex; align-items: center; background: white; padding: 20px; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.05); margin-bottom: 30px; gap: 20px; }
+        .header img { max-height: 60px; }
+        
+        .top-section { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px; }
+        .card { background: white; padding: 15px; border-radius: 15px; border-left: 8px solid var(--secondary); margin-bottom: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .card h3 { margin: 0; font-size: 0.8rem; color: #7f8c8d; text-transform: uppercase; }
+        .card .value { font-size: 1.5rem; font-weight: bold; display: block; margin-top: 5px; }
+        .card.pago { border-left-color: var(--success); }
+        .card.pago .value { color: var(--success); }
+        .card.saldo { border-left-color: var(--danger); }
+        .card.saldo .value { color: var(--danger); }
+        
+        /* Barra de Pesquisa */
+        .search-container { margin-bottom: 25px; }
+        .search-box { width: 100%; padding: 15px; border: 2px solid #ddd; border-radius: 10px; font-size: 1rem; outline: none; box-sizing: border-box; transition: 0.3s; }
+        .search-box:focus { border-color: var(--secondary); box-shadow: 0 0 10px rgba(52, 152, 219, 0.1); }
+
+        .table-container { background: white; border-radius: 15px; overflow: hidden; box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #f8f9fa; padding: 15px; text-align: left; color: #7f8c8d; }
+        td { padding: 15px; border-bottom: 1px solid #eee; }
+        tr:hover { background: #fcfcfc; }
+        
+        .conf-header { background: #34495e; color: white; padding: 12px 20px; border-radius: 10px 10px 0 0; margin-top: 20px; display: flex; justify-content: space-between; align-items: center; }
+    </style>
+</head>
+<body>
+
+<div id="loginScreen">
+    <div class="login-box">
+        <img src="logo.png" style="max-height: 50px; margin-bottom: 20px;" onerror="this.style.display='none'">
+        <h2>Acesso Restrito</h2>
+        <input type="text" id="userInput" placeholder="Usuário">
+        <input type="password" id="passInput" placeholder="Senha">
+        <button onclick="verificarLogin()">Entrar no Sistema</button>
+        <p id="loginError" style="color:red; display:none; font-size: 0.8rem; margin-top: 10px;">Usuário ou senha incorretos!</p>
+    </div>
+</div>
+
+<div id="mainContent" class="container">
+    <div class="header">
+        <img src="logo.png" alt="Logo" onerror="this.style.display='none'">
+        <div class="header-text">
+            <h1>Painel de Gestão e Conferência</h1>
+            <p>Guarulhos - Subsecretaria de Gestão de Resíduos</p>
+        </div>
+        <button onclick="logout()" style="margin-left: auto; padding: 8px 15px; border-radius: 5px; border: 1px solid #ddd; cursor: pointer;">Sair</button>
+    </div>
+
+    <div class="top-section">
+        <div id="stats">
+            <div class="card"><h3>Total Contratado</h3><span id="totalContrato" class="value">R$ 0,00</span></div>
+            <div class="card pago"><h3>Total Estimado 2025</h3><span id="totalPago" class="value">R$ 0,00</span></div>
+            <div class="card saldo"><h3>Saldo Restante</h3><span id="totalSaldo" class="value">R$ 0,00</span></div>
+        </div>
+        <div class="chart-container" style="background:white; border-radius:15px; padding:20px; display: flex; align-items: center; justify-content: center;">
+            <canvas id="meuGrafico" style="max-height: 250px;"></canvas>
+        </div>
+    </div>
+
+    <div class="search-container">
+        <input type="text" id="searchInput" class="search-box" placeholder="🔎 Digite o nome da empresa para conferir..." onkeyup="filtrarSistema()">
+    </div>
+
+    <div class="conf-header">
+        <span>📑 Módulo de Conferência (Aba VALIDAÇÕES)</span>
+        <span id="dataAtual" style="font-size: 0.9rem; opacity: 0.8;"></span>
+    </div>
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Empresa</th>
+                    <th>Valor do Contrato</th>
+                    <th>Estimado 2025</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="listaCorpo"></tbody>
+        </table>
+    </div>
+</div>
+
+<script src="dados.js"></script>
+
+<script>
+    const USER_MASTER = "admin";
+    const PASS_MASTER = "guarulhos2025";
+
+    function verificarLogin() {
+        const u = document.getElementById('userInput').value;
+        const p = document.getElementById('passInput').value;
+
+        if(u === USER_MASTER && p === PASS_MASTER) {
+            document.getElementById('loginScreen').style.display = 'none';
+            document.getElementById('mainContent').style.display = 'block';
+            renderizarTabela(dadosEmpresas);
+        } else {
+            document.getElementById('loginError').style.display = 'block';
+        }
+    }
+
+    function logout() { location.reload(); }
+
+    function formatarMoeda(v) {
+        return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+    }
+
+    let meuChart;
+    function gerarGrafico(pago, saldo) {
+        const ctx = document.getElementById('meuGrafico').getContext('2d');
+        if(meuChart) meuChart.destroy();
+        meuChart = new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ['Gasto', 'Saldo'],
+                datasets: [{ data: [pago, saldo], backgroundColor: ['#27ae60', '#e74c3c'], borderWidth: 0 }]
+            },
+            options: { plugins: { legend: { position: 'bottom' } } }
+        });
+    }
+
+    function renderizarTabela(dados) {
+        const corpo = document.getElementById('listaCorpo');
+        corpo.innerHTML = "";
+        let sContrato = 0, sPago = 0;
+
+        dados.forEach(emp => {
+            const saldo = emp.contrato - emp.pago;
+            sContrato += emp.contrato;
+            sPago += emp.pago;
+
+            let statusHTML = emp.pago > 0 ? 
+                '<span style="color:green; font-weight:bold;">✅ Lançado</span>' : 
+                '<span style="color:orange; font-weight:bold;">⚠️ Pendente</span>';
+
+            corpo.innerHTML += `
+                <tr>
+                    <td><strong>${emp.nome}</strong></td>
+                    <td>${formatarMoeda(emp.contrato)}</td>
+                    <td>${formatarMoeda(emp.pago)}</td>
+                    <td>${statusHTML}</td>
+                </tr>`;
+        });
+
+        document.getElementById('totalContrato').innerText = formatarMoeda(sContrato);
+        document.getElementById('totalPago').innerText = formatarMoeda(sPago);
+        document.getElementById('totalSaldo').innerText = formatarMoeda(sContrato - sPago);
+        gerarGrafico(sPago, (sContrato - sPago));
+    }
+
+    function filtrarSistema() {
+        const busca = document.getElementById('searchInput').value.toUpperCase();
+        const filtrados = dadosEmpresas.filter(emp => emp.nome.toUpperCase().includes(busca));
+        renderizarTabela(filtrados);
+    }
+
+    document.getElementById('dataAtual').innerText = "Hoje, " + new Date().toLocaleDateString();
+</script>
+</body>
+</html>
